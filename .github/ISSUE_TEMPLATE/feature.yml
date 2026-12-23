@@ -1,0 +1,18 @@
+name: 功能建议
+description: 提出一个具体的使用场景或体验改进
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 使用场景
+      description: 你想完成什么？现在遇到了什么不便？请用虚构数据举例。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 期望的改进
+      description: 描述希望怎样操作，以及完成后能看到什么。
+    validations:
+      required: true
