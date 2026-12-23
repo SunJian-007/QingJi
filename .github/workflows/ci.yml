@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Windows tests and Android build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Test valuation, calendar and ledger
+        run: |
+          node --test tests/core.test.js tests/calendar.test.js tests/ledger.test.js
+
+      - name: Exercise the UI in headless Chrome
+        run: python tests/ui-smoke.py
+
+      - name: Verify the test dependency and run offline market tests
+        run: |
+          $jar = Join-Path $env:RUNNER_TEMP 'json-20201115.jar'
+          $url = 'https://repo.maven.apache.org/maven2/org/json/json/20201115/json-20201115.jar'
+          Invoke-WebRequest -Uri $url -OutFile $jar -MaximumRetryCount 2 -TimeoutSec 60
+          $expected = 'bd2322a4ddf46e2612104f091aa14d4406393ef3a46f270f69c2abb5ce1d147c'
+          if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) {
+            throw 'Unexpected SHA-256 for org.json 20201115'
+          }
+          .\tests\check-market.ps1 -Jdk $env:JAVA_HOME_21_X64 -JsonJar $jar
+
+      - name: Build and verify an APK with a disposable signing key
+        run: |
+          $env:JAVA_HOME = $env:JAVA_HOME_21_X64
+          $sdk = $env:ANDROID_HOME
+          if (!(Test-Path "$sdk\platforms\android-35\android.jar") -or
+              !(Test-Path "$sdk\build-tools\35.0.0\aapt2.exe")) {
+            & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" "--sdk_root=$sdk" 'platforms;android-35' 'build-tools;35.0.0'
+            if ($LASTEXITCODE) { throw 'Android SDK installation failed' }
+          }
+          # build.ps1 creates its signing files under USERPROFILE. Keep them local to this job.
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString('N'))
+          .\build.ps1 -Sdk $sdk -Jdk $env:JAVA_HOME

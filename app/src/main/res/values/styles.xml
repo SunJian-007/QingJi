@@ -1,0 +1,13 @@
+<resources>
+    <color name="surface">#F4F7FC</color>
+    <color name="ocean">#2459E6</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:colorAccent">@color/ocean</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
