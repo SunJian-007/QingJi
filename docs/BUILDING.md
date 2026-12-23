@@ -61,6 +61,7 @@ Get-FileHash -LiteralPath .\dist\QingJi.apk -Algorithm SHA256
 node .\tests\core.test.js
 node .\tests\calendar.test.js
 node .\tests\ledger.test.js
+node .\tests\sources.test.js
 python .\tests\ui-smoke.py
 ```
 
@@ -70,7 +71,7 @@ python .\tests\ui-smoke.py
 .\tests\check-market.ps1 -JsonJar 'C:\tools\json-20201115.jar'
 ```
 
-若已配置 JAR 路径或本机有对应缓存，可直接执行以下命令。第一行只测试解析逻辑，第二行还会访问行情服务，结果受网络和接口可用性影响。
+若已配置 JAR 路径或本机有对应缓存，可直接执行以下命令。检测到 Android SDK Platform 35 时还会校验收盘任务的日程与采样逻辑，可通过 `-Sdk` 显式指定 SDK 路径。第一行只测试解析逻辑，第二行还会访问行情服务，结果受网络和接口可用性影响。
 
 ```powershell
 .\tests\check-market.ps1

@@ -140,10 +140,11 @@ const Charts = (() => {
     displayed=[];
     inspecting=false;
     transactions=transactions.filter(t=>t.done!==false && validDate(t.tradeDate) && (t.side==='buy'||t.side==='sell'));
-    const idx=current('index'+v.row.code);
+    const pulse=v.estimate && v.estimate.id===4 && current('pulse'+v.row.code);
+    const idx=pulse ? {name:'数据源 4',date:pulse.time.slice(0,10),points:pulse.points} : current('index'+v.row.code);
     const intraday=idx && Array.isArray(idx.points) ? idx.points.filter(p=>/^\d\d:\d\d$/.test(p.time) && Number.isFinite(p.pct)) : [];
     const tabs=[['performance','业绩走势'],['profit','我的收益']];
-    if (intraday.length) tabs.unshift(['day',v.q.referenceType==='etf'?'ETF 分时':'指数分时']);
+    if (intraday.length) tabs.unshift(['day',pulse?'分时参考':v.q.referenceType==='etf'?'ETF 分时':'指数分时']);
     const tab=tabs.some(([key])=>options.tab===key) ? options.tab :
       (!transactions.length && intraday.length ? 'day' : 'performance');
     const range = ranges.some(([key])=>key===options.range) ? options.range : 'quarter';

@@ -32,7 +32,7 @@ const Fund = (() => {
     return {pct, time, weight, count, source:'重仓股加权 · 覆盖 ' + weight.toFixed(1) + '%'};
   }
 
-  function evaluate(row, q, ex, date = today()) {
+  function evaluate(row, q, ex, date = today(), choice) {
     q = q || {};
     const result = {row, q, ex};
     if (!positive(q.nav) || !validDate(q.navDate) || q.navDate > date) return result;
@@ -40,13 +40,13 @@ const Fund = (() => {
     const proxy = quoteToday(q.estimateTime,date) && positive(q.estimate) && reasonable(q.estimatePct) ?
       {time:q.estimateTime,pct:q.estimatePct,source:q.estimateSource || '跟踪指数', nav:q.estimate} : null;
     const gapDays = gap(q.navDate,date);
-    const estimate = gapDays > 0 && gapDays <= 8 ?
+    const estimate = choice ? choice.chosen : gapDays > 0 && gapDays <= 8 ?
         (row.method === 'stocks' ? stocks || proxy : proxy || stocks) : null;
     const nav = estimate ? (estimate.nav || q.nav * (1+estimate.pct/100)) : q.nav;
     const pct = estimate ? estimate.pct : (reasonable(q.navPct) ? q.navPct :
         (positive(q.prevNav) ? (nav/q.prevNav-1)*100 : null));
     const time = estimate ? estimate.time : q.navDate;
-    Object.assign(result, {nav,pct,time,estimate,stocks,proxy});
+    Object.assign(result, {nav,pct,time,estimate,stocks,proxy,choice});
     if (!positive(row.shares)) return result;
     result.amount = nav * row.shares;
     if (number(row.cost)) {

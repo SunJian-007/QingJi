@@ -103,27 +103,105 @@ function update(type,row={},maxAge=0) {
     } else errors.add(key);
     delete jobs[key];
     if(type==='quote'||type==='history') reconcile(code);
+    if(type==='quote'||type==='pulse'||type==='holdings'||type==='fit') learn(code,type==='quote');
     if(modal==='trade'&&selected&&selected.code===code) updateSchedule();
     drawSoon();
     return current(key);
   });
   return jobs[key];
 }
-function fetchFund(row,detail=false,age=0) {
+const books={}, imports={}, pendingBatches=new Map();
+function readArray(json) {
+  try {const list=JSON.parse(json);return Array.isArray(list)?list:[];}
+  catch(e){return [];}
+}
+function bookFor(code) {
+  if(!books[code]) books[code]=Native.getBook ? readArray(Native.getBook(code)) : [];
+  return books[code];
+}
+function frameFor(code) {
+  const fresh=type=>errors.has(type+code)?null:current(type+code);
+  return {code,q:current('quote'+code)||{},ex:current('holdings'+code),
+    direct:fresh('direct'),pulse:fresh('pulse'),fit:fresh('fit'),
+    skipStocks:errors.has('holdings'+code),skipReference:errors.has('quote'+code)};
+}
+function learn(code,loadJob=false) {
+  if(!getRow(code))return;
+  const frame=frameFor(code), q=frame.q, now=Fund.day(Date.now());
+  const old=bookFor(code);
+  let book=old;
+  if(loadJob && Native.closings) {
+    const json=Native.closings(code);
+    if(json!==imports[code]) {
+      for (const f of readArray(json)) {
+        if(!f || !TradingDays.valid(f.date) || f.date>Fund.today() || !f.q) continue;
+        book=Sources.record(book,{...f,code},f.date===Fund.today()?now:f.date+' 23:59');
+      }
+      imports[code]=json;
+    }
+  }
+  if(q.navDate && q.navDate<=Fund.today()){
+    book=Sources.record(book,frame,now);
+    book=Sources.score(book,q);
+  }
+  const content=JSON.stringify(book);
+  if(content!==JSON.stringify(old)) {
+    if(!Native.saveBook || Native.saveBook(code,content)) books[code]=book;
+    else toast('误差记录未保存，请检查存储空间');
+  }
+}
+function valuation(row) {
+  const frame=frameFor(row.code);
+  const list=Sources.candidates(frame);
+  const pref=row.sourceId==null && state.sourcePrefs && state.sourcePrefs[row.code];
+  const choice=Sources.choose(pref?{...row,sourceId:pref}:row,list,bookFor(row.code),frame.q.navDate);
+  const result=Fund.evaluate(row,frame.q,frame.ex,Fund.today(),choice);
+  result.choice=choice;
+  return result;
+}
+function requestBatch(rows,age=0) {
+  const waiting=new Set(), codes=[];
+  for (const row of rows) {
+    const c=row.code;
+    if (pendingBatches.has(c)) waiting.add(pendingBatches.get(c));
+    else if (errors.has('direct'+c) || !current('direct'+c) || Date.now()-data['direct'+c].at>=age) codes.push(c);
+  }
+  for (let i=0;i<codes.length;i+=20) {
+    const group=codes.slice(i,i+20);
+    const promise=ask('batch',group.join(',')).then(packet=>{
+      for(const code of group) {
+        pendingBatches.delete(code);
+        const key='direct'+code;
+        if(packet && packet.value){
+          const value=packet.value[code];
+          data[key]=value?{at:packet.at,value}:null;
+          errors.delete(key);
+        } else errors.add(key);
+        learn(code);
+      }
+      drawSoon();
+    });
+    group.forEach(code=>pendingBatches.set(code,promise));
+    waiting.add(promise);
+  }
+  return Promise.all([...waiting]);
+}
+function fetchFund(row,detail=false,age=0,inBatch=false) {
   const q=update('quote',row,age);
   if (detail||Ledger.pending(row).some(t=>!t.manual&&t.tradeDate<Fund.day(Date.now()-100*86400000).slice(0,10))) {
     update('history',row,12*3600000);
   }
+  const direct=inBatch ? Promise.resolve() : requestBatch([row],age);
   return q.then(quote=>{
-    const work=[];
-    const needsStocks=quote && quote.navDate < Fund.today() && (!quote.estimateTime || row.method==='stocks') &&
-      !/QDII|债券|货币|海外|FOF/i.test((quote.type||'')+quote.name);
-    if (detail || needsStocks) work.push(update('holdings',row,age));
+    const work=[direct], now=Fund.day(Date.now());
+    const eligible=quote && quote.navDate<Fund.today() && TradingDays.open(Fund.today())!==false &&
+      now.slice(11)>='09:15' && !/QDII|债券|货币|海外|FOF|理财|美元|港股|全球|美股/i.test((quote.type||'')+quote.name);
+    if (detail || eligible) work.push(update('holdings',row,age));
     if (detail) work.push(update('index',{code:row.code,name:(quote && quote.name)||row.name},age));
+    if (eligible) work.push(update('pulse',row,age),update('fit',row,age));
     return Promise.all(work);
-  });
+  }).then(()=>learn(row.code));
 }
-function valuation(row) {return Fund.evaluate(row,current('quote'+row.code),current('holdings'+row.code));}
 function detailRow() {return getRow(selected.code) || selected;}
 function refresh(manual=false) {
   if (refreshing) return;
@@ -136,10 +214,10 @@ function refresh(manual=false) {
   async function worker() {
     while(next<list.length) {
       const row=list[next++];
-      await fetchFund(row,row===focus);
+      await fetchFund(row,row===focus,0,true);
     }
   }
-  const work=[update('indices'),worker(),worker(),worker()];
+  const work=[requestBatch(list),update('indices'),worker(),worker(),worker()];
   drawSoon();
   Promise.all(work).finally(()=>{
     refreshing=false;
@@ -148,7 +226,7 @@ function refresh(manual=false) {
   });
 }
 function tick(force=false) {
-  if (!isActive || document.hidden || modal || locationName==='search') return;
+  if (!isActive || document.hidden || (modal && modal!=='sources') || locationName==='search') return;
   const china=Fund.day(Date.now()), time=china.slice(11);
   const weekday=new Date(china.slice(0,10)).getUTCDay();
   const trading=weekday>0 && weekday<6 && ((time>='09:15' && time<='11:31') || (time>='13:00' && time<='15:02'));
@@ -162,7 +240,11 @@ setInterval(()=>tick(),5000);
 function drawSoon() {
   if (redrawPending) return;
   redrawPending=true;
-  setTimeout(()=>{redrawPending=false;if(!modal && locationName!=='search') draw();},90);
+  setTimeout(()=>{
+    redrawPending=false;
+    if(!modal && locationName!=='search') draw();
+    if(modal==='sources' && selected) document.getElementById('sourceOptions').innerHTML=sourceOptions();
+  },90);
 }
 function draw() {
   if (locationName==='search') return;
@@ -269,7 +351,6 @@ function detailHTML() {
   const t=Fund.total(state.rows.map(valuation));
   const stat=(label,value,cls='')=>`<div>${label}<b class="${cls}">${value}</b></div>`;
   const secret=(value)=>state.private?'••••':value;
-  const stockChoice=v.proxy && v.stocks && v.estimate;
   const log=Ledger.records(r), hasLog=log.length>0;
   const history=navHistory(r.code,true);
   const confirmed=log.filter(t=>t.done);
@@ -281,9 +362,9 @@ function detailHTML() {
       <div class="line"><span>${v.estimate?'估算净值':'公布净值'} ${part(v.time,5)}</span>
       <button class="link" data-act="info">估值说明 ${icon('info',15)}</button></div>
       <div class="bigNumber">${fmt(v.nav,4)}<span class="${shade(v.pct)}">${percent(v.pct)}</span></div>
-      ${v.estimate?`<div class="reference"><span>依据 ${esc(v.estimate.source)}</span>${stockChoice?`<button class="link" data-act="switch">${icon('swap',14)}切换</button>`:''}</div>
-       <div class="previous"><span>${part(q.navDate,5)} 公布净值</span><strong>${fmt(q.nav,4)}</strong><span class="${shade(q.navPct)}">${percent(q.navPct)}</span></div>`:
+      ${v.estimate?`<div class="previous"><span>${part(q.navDate,5)} 公布净值</span><strong>${fmt(q.nav,4)}</strong><span class="${shade(q.navPct)}">${percent(q.navPct)}</span></div>`:
        `<div class="hint">${!v.nav? jobs[key]?'正在获取最新净值…':'暂无可用净值，请稍后刷新':q.navDate===Fund.today()?'当日净值已公布':'暂无当日估值，仅显示已公布数据'}</div>`}
+      ${sourceRow(v)}
     </section>
     ${r.shares?`<section class="box heldInfo">
       <div class="line"><h2>我的持仓</h2><button class="link" data-act="edit">${icon('edit',15)}${hasLog?'期初持仓':'修改持仓'}</button></div>
@@ -305,7 +386,7 @@ function detailHTML() {
     ${actionsHTML(r)}
     ${Charts.html(v,history,confirmed,profitSeries(r,history),{...chartOptions,loading:!!jobs['history'+r.code]})}
     ${lastTradesHTML(r)}${stocksHTML(v)}
-    <div class="foot">天天基金 · 腾讯证券　估算仅供参考</div></div>`;
+    <div class="foot">盘中估算仅供参考，以公布净值为准</div></div>`;
 }
 function openDetail(row,fromSearch=false) {
   if(!fromSearch) homeY=window.scrollY;
@@ -372,16 +453,65 @@ function closeSheet() {
   overlay.innerHTML='';
   draw();
 }
+function sourceRow(v) {
+  const {manual,chosen,fallback,learned,stats}=v.choice;
+  const mode=manual?'数据源 '+manual:'自动选择';
+  let reason='可为这只基金单独设置';
+  if(chosen) {
+    if(fallback) reason='暂不可用 · 改用数据源 '+chosen.id;
+    else if(manual) reason='已设为首选';
+    else reason='数据源 '+chosen.id+(learned?' · 误差 '+fmt(stats[chosen.id].error,2)+' 个百分点':' · 积累样本中');
+  }
+  return `<button class="sourceRow" data-act="switch" aria-label="切换估值数据源">
+      <span>${icon('swap',16)}${mode}</span><small>${reason}</small>${icon('right',16)}</button>`;
+}
+function sourceOptions() {
+  const v=valuation(detailRow()), {list,manual,stats,auto,learned,chosen,fallback}=v.choice;
+  const radio=(id,title,desc,extra)=>`<button class="pickSource ${manual===id?'picked':''}" data-act="pickSource"
+      data-id="${id}" role="radio" aria-checked="${manual===id}"><i></i>
+      <span><strong>${title}</strong><small>${desc}</small></span>${extra}</button>`;
+  const best=auto?`当前数据源 ${auto}`:'暂无当日估算';
+  return `<div class="sourceName">${esc(v.row.name)} · ${v.row.code}</div>
+    <div role="radiogroup" aria-label="选择估值数据源">
+      ${radio(0,'自动选择',best+(auto?(learned?' · 按历史误差选择':' · 样本积累中'):''),'<b class="sourceSmart">推荐</b>')}
+      <div class="sourceLegend"><span>数据源与平均误差</span><span>参考涨跌幅</span></div>
+      ${Sources.ids.map(id=>{
+        const quote=list[id], s=stats[id];
+        const note=s.n?`${fmt(s.error,2)} 个百分点 · ${s.n} 天`:'暂无已核对样本';
+        const value=quote ? `<b class="${shade(quote.pct)}">${percent(quote.pct)}<small>${part(quote.time,11)}</small></b>` :
+          '<small>暂无估算</small>';
+        return radio(id,`数据源 ${id}`+(chosen&&chosen.id===id?'<em>使用中</em>':''),note,value);
+      }).join('')}
+    </div>
+    <div class="sourceNote">${fallback?'首选暂不可用，已临时切换。恢复后会自动切回。':'手动选择仅对这只基金生效。首选缺失时临时自动选择。'}
+    近 ${Sources.horizon} 个交易日内，至少 ${Sources.minimum} 天的收盘估算与公布涨跌幅核对后，按平均绝对误差从小到大选择。过往误差仅供参考。</div>`;
+}
+function showSources(){
+  sheet('估值数据源','<div id="sourceOptions">'+sourceOptions()+'</div>','sources');
+}
+function pickSource(id) {
+  if(!selected || !(id===0 || Sources.ids.includes(id)))return;
+  const row={...detailRow(),sourceId:id};
+  delete row.method;
+  const prefs=Object.assign({},state.sourcePrefs);
+  if(id)prefs[row.code]=id;else delete prefs[row.code];
+  const rows=state.rows.map(r=>r.code===row.code?row:r);
+  if(!persist({rows,sourcePrefs:prefs}))return;
+  selected=row;
+  closeSheet();
+  toast(id?'已首选数据源 '+id:'已开启自动选择');
+}
 function info() {
   sheet('估值说明',`<div class="help">
     <h3>盘中参考</h3><p>按最近公布净值和当日参考涨跌估算。在 A 股交易时段，持仓和详情页在前台每分钟刷新一次，也可点右上角刷新。时间均为北京时间。</p>
-    <h3>估算依据</h3><p>优先使用跟踪指数或对应场内 ETF 的涨跌幅。若比较基准明确为指数加存款，则按其中的指数权重折算，其他情况按全额计算。</p>
-    <p>也可按已披露的前十大重仓股加权。至少需要 3 只有当日行情的股票，合计占比不低于 10%，报告在 180 天内。其余持仓变动按零估计。两种数据都可用时，详情页可以切换。</p>
+    <h3>数据源与误差</h3><p>点基金详情中的数据源可选择首选编号或自动选择。各项均为参考估算，部分只覆盖有限仓位，实际持仓变化可能造成较大偏差。首选中断时临时切换，无可用估算则显示公布净值。</p>
+    <p>按基金保留收盘附近的有效估算，与同日公布涨跌幅比较。例如估算涨 1.2%、公布涨 1%，误差为 0.2 个百分点。近 20 个交易日内满 5 天的可用数据源中，优先选平均绝对误差最小的。样本不足时按编号顺序选择。</p>
+    <p>系统允许时，工作日收盘后尝试在后台采样。省电限制、休市、网络中断或净值已公布时可能跳过。公布净值优先，过去的表现不保证今后准确。</p>
     <h3>交易记账</h3><p>本机记录买卖，不会向任何平台下单。普通场外基金按 15 点划分净值日，下一交易日打开或刷新时用该笔交易对应的公布净值记账。特殊基金、交易失败或确认延迟，请按原平台回单核对。待确认卖出会冻结可卖份额。</p>
     <h3>累计收益</h3><p>按公布净值计算的持有盈亏，加上历次卖出的已实现收益和期初已实现收益。买入按含手续费的总支出增加成本，卖出按移动平均成本结转。分红和平台优惠需自行核对。图上按成交净值日标记已确认交易，红买绿卖。</p>
     <h3>如何看收益</h3><p>当日净值公布后优先采用公布值。今日盈亏按当前份额与每份变动计算，持有盈亏为金额减去总成本。缺少报价时显示最近数据或横线。</p>
-    <p>行情和报告来自天天基金、腾讯证券，可能延迟或中断。调仓、费用等会造成偏差，估算仅供个人参考，实际净值以基金公司公布为准。</p>
-    <p>持仓、成本和自选仅存在本机。联网查询发送基金名称、代码或搜索词，卸载会清除本机记录。</p>
+    <p>行情和持仓报告可能延迟或中断。调仓、费用等会造成偏差，估算仅供个人参考，实际净值以基金公司公布为准。</p>
+    <p>持仓、成本、自选和误差样本仅存在本机。向第三方行情服务查询时发送基金名称、代码或搜索词，卸载会清除本机记录。</p>
     </div>`,'info');
 }
 function edit(row) {
@@ -485,12 +615,8 @@ document.addEventListener('click',e=>{
     case 'edit':edit(detailRow());break;
     case 'star':toggleStar(detailRow(),el);break;
     case 'watchItem':toggleStar(found,el);break;
-    case 'switch':{
-      const row=detailRow();
-      const next=Object.assign({},row,{method:row.method==='stocks'?'auto':'stocks'});
-      if(getRow(row.code))storeRow(next);else selected=next;
-      draw();break;
-    }
+    case 'switch':showSources();break;
+    case 'pickSource':pickSource(Number(el.dataset.id));break;
     case 'amount':case 'shares':if(editMode!==act){editMode=act;fields();}break;
     case 'minus':{
       const input=document.getElementById(el.dataset.field||'basis');

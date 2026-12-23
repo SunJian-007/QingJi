@@ -31,7 +31,7 @@ final class Market {
     // Three years contain fewer than 800 weekdays. The mobile endpoint returns
     // the whole range in one request, unlike the website's short page limit.
     private static final int EXTENDED_ROWS = 800;
-    private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
+    static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
     private static final Pattern WEIGHT = Pattern.compile("([0-9]{1,3}(?:[.][0-9]{1,4})?) *[%％]");
 
     // The benchmark and name change infrequently. Never store live prices in this cache.
@@ -50,8 +50,11 @@ final class Market {
         boolean tencent = host.equals("qt.gtimg.cn") || host.equals("web.ifzq.gtimg.cn");
         boolean eastmoney = host.equals("fundmobapi.eastmoney.com")
                 || host.equals("fundsuggest.eastmoney.com") || host.equals("api.fund.eastmoney.com");
+        boolean batch = (host.equals("fundcomapi.tiantianfunds.com") || host.equals("fundcomapi.eastmoney.com"))
+                && target.getPath().equals(Feeds.BATCH_PATH);
+        boolean pulse = host.equals("stock.finance.sina.com.cn") && target.getPath().equals(Feeds.PULSE_PATH);
         if (!target.getProtocol().equals("https") || target.getPort() != -1
-                || target.getUserInfo() != null || !(tencent || eastmoney)) {
+                || target.getUserInfo() != null || !(tencent || eastmoney || batch || pulse)) {
             throw new IOException("不支持的行情地址");
         }
         HttpURLConnection connection = (HttpURLConnection) target.openConnection();
@@ -61,7 +64,9 @@ final class Market {
             connection.setConnectTimeout(4500);
             connection.setReadTimeout(4500);
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) AppleWebKit/537.36");
-            connection.setRequestProperty("Referer", tencent ? "https://gu.qq.com/" : "https://fund.eastmoney.com/");
+            String referer = tencent ? "https://gu.qq.com/" : pulse ? "https://finance.sina.com.cn/"
+                    : batch ? "https://h5.1234567.com.cn/" : "https://fund.eastmoney.com/";
+            connection.setRequestProperty("Referer", referer);
             if (connection.getResponseCode() != 200) throw new IOException("行情服务暂不可用");
             try (InputStream stream = connection.getInputStream()) {
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream(8192);
@@ -262,8 +267,7 @@ final class Market {
         }
     }
 
-    // The data vendor no longer publishes calculated valuations. Apply the reference's
-    // percentage only to an older official NAV, retaining both the time and method.
+    // Keep the local benchmark estimate independent of the two external feeds.
     static void applyEstimate(JSONObject result, JSONObject ticker, double weight, String source, Date now)
             throws JSONException {
         String stamp = ticker.optString("quoteTime");
@@ -278,7 +282,8 @@ final class Market {
         if (!(pct > -100 && pct < 100)) return;
         String ratio = weight == 1 ? "" : " × " + String.format(Locale.US, "%.2f", weight * 100)
                 .replaceFirst("[.]?0+$", "") + "%";
-        result.put("estimate", result.getDouble("nav") * (1 + pct / 100))
+        result.put("referencePct", ticker.getDouble("pct"))
+                .put("estimate", result.getDouble("nav") * (1 + pct / 100))
                 .put("estimatePct", pct).put("estimateTime", stamp).put("estimateSource", source + ratio);
     }
 

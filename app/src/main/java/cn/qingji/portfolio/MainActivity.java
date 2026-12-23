@@ -12,6 +12,7 @@ import android.webkit.*;
 import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,7 +28,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService fetch = new ThreadPoolExecutor(5,5,30,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(128));
     private final ExecutorService search = Executors.newFixedThreadPool(2);
-    private SharedPreferences data, cache;
+    private SharedPreferences data, cache, books;
     private WebView page;
     private volatile boolean closed;
 
@@ -36,6 +37,8 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         data = getSharedPreferences("portfolio", MODE_PRIVATE);
         cache = getSharedPreferences("market_cache", MODE_PRIVATE);
+        books = getSharedPreferences("source_book", MODE_PRIVATE);
+        ClosingJob.schedule(this);
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.rgb(244,247,252));
         if (Build.VERSION.SDK_INT >= 30) {
@@ -72,7 +75,7 @@ public final class MainActivity extends Activity {
             Uri u = req.getUrl();
             String path = u.getPath();
             if ("https".equals(u.getScheme()) && HOST.equals(u.getHost()) && path != null
-                    && path.matches("/(index\\.html|(styles|charts|trades)\\.css|(core|calendar|ledger|charts|trades|app)\\.js)")) {
+                    && path.matches("/(index\\.html|(styles|charts|trades|sources)\\.css|(core|calendar|ledger|charts|trades|sources|app)\\.js)")) {
                 String mime = path.endsWith("js") ? "application/javascript" :
                         path.endsWith("css") ? "text/css" : "text/html";
                 try {
@@ -91,12 +94,26 @@ public final class MainActivity extends Activity {
                 && data.edit().putString("state",json).commit();
         }
         @JavascriptInterface public String cached(String key) { return cache.getString(key,"null"); }
+        @JavascriptInterface public String closings(String code) {
+            return code != null && code.matches("[0-9]{6}") ? ClosingJob.read(MainActivity.this, code) : "[]";
+        }
+        @JavascriptInterface public String getBook(String code) {
+            return code != null && code.matches("[0-9]{6}") ? books.getString(code, "[]") : "[]";
+        }
+        @JavascriptInterface public boolean saveBook(String code, String json) {
+            if (code == null || !code.matches("[0-9]{6}") || json == null || json.length() > 32768 ||
+                    !json.startsWith("[") || !json.endsWith("]")) return false;
+            books.edit().putString(code, json).apply();
+            return true;
+        }
         @JavascriptInterface public void leave() { runOnUiThread(() -> moveTaskToBack(true)); }
 
         @JavascriptInterface public void request(int id, String method, String arg, String name) {
             boolean lookup = "search".equals(method);
+            boolean batch = "batch".equals(method);
             if (closed || arg == null || name == null || name.length() > 150 ||
                     (lookup ? (arg.trim().isEmpty() || arg.length() > 40)
+                    : batch ? !Feeds.validBatch(arg)
                     : !("indices".equals(method) || arg.matches("[0-9]{6}")))) {
                 reply(id, null);
                 return;
@@ -112,11 +129,29 @@ public final class MainActivity extends Activity {
                             case "holdings": value = Exposure.holdings(arg); break;
                             case "index": value = Exposure.index(arg, name); break;
                             case "indices": value = Exposure.indices(); break;
+                            case "batch": value = Feeds.batch(arg); break;
+                            case "pulse": value = Feeds.pulse(arg); break;
+                            case "fit":
+                                JSONObject quote = new JSONObject(cache.getString("quote" + arg, "{}"));
+                                value = Fitting.load(arg, quote.optJSONObject("value"));
+                                break;
                             default: throw new IOException();
                         }
-                        String payload = new JSONObject().put("at", System.currentTimeMillis())
-                                .put("value", value).toString();
-                        if (!lookup && value != null && !value.toString().equals("[]")) {
+                        if (value == null) {
+                            reply(id, null);
+                            return;
+                        }
+                        long at = System.currentTimeMillis();
+                        String payload = new JSONObject().put("at", at).put("value", value).toString();
+                        if (batch) {
+                            // Only cache individual quotes. Batch membership and order change.
+                            JSONObject quotes = (JSONObject) value;
+                            for (Iterator<String> keys = quotes.keys(); keys.hasNext();) {
+                                String code = keys.next();
+                                remember("direct" + code, new JSONObject().put("at", at)
+                                        .put("value", quotes.getJSONObject(code)).toString());
+                            }
+                        } else if (!lookup && !value.toString().equals("[]")) {
                             remember(method + arg, payload);
                         }
                         reply(id, payload);

@@ -1,0 +1,31 @@
+.sourceRow {
+  width:100%;justify-content:flex-start;gap:5px;padding:13px 0 2px;margin-top:12px;
+  border-top:1px solid var(--line);text-align:left;color:var(--blue);font-size:14px;
+}
+.sourceRow span {display:flex;align-items:center;gap:5px;font-weight:550;flex-shrink:0}
+.sourceRow small {flex:1;text-align:right;line-height:1.45;color:#637494}
+.sourceName {font-size:13px;color:#647595;margin:4px 0 15px}
+.pickSource {
+  width:100%;padding:11px 12px;min-height:64px;border:1px solid transparent;border-radius:14px;
+  gap:11px;text-align:left;justify-content:flex-start;line-height:1.5
+}
+.pickSource+.pickSource:not(.picked) {border-top-color:#f2f5fb}
+.pickSource.picked {background:#f1f6ff;border-color:#cbdcff}
+.pickSource i {width:16px;height:16px;flex:0 0 16px;border:1.5px solid #c0cce0;border-radius:50%}
+.pickSource.picked i {border:5px solid var(--blue);background:white}
+.pickSource span {flex:1;min-width:0}
+.pickSource strong {display:flex;align-items:center;flex-wrap:wrap;font-size:15px;font-weight:570;gap:6px}
+.pickSource.picked strong {color:var(--blue)}
+.pickSource small {display:block;font-weight:400;margin-top:2px}
+.pickSource b {text-align:right;font-weight:570;font-size:15px}
+.pickSource em,.pickSource b.sourceSmart {
+  padding:2px 6px;border-radius:5px;color:#285dd9;background:#e3ecff;font-size:11px;
+  font-weight:500;font-style:normal
+}
+.sourceLegend {display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin:17px 12px 4px}
+.sourceNote {margin:14px 0 0;background:#f6f8fc;border-radius:12px;padding:12px 14px;color:#637394;font-size:12px;line-height:1.7}
+@media (max-width:360px) {
+  .sourceRow small,.pickSource small {font-size:11px}
+  .pickSource {gap:7px;padding:10px 8px}
+  .sourceRow span {font-size:13px}
+}

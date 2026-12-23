@@ -18,12 +18,24 @@ const series=[{date:'2026-12-21',nav:0.99},{date:'2026-12-22',nav:1}];
 if(phase===3)series.push({date:'2026-12-23',nav:latest});
 const quote={...fund,nav:latest,navDate:series[series.length-1].date,history:series};
 const responses={search:[fund],quote015795:quote,quote777777:{...quote,...old},history015795:series};
+const baseTick={code:'777777',base:latest,baseDate:quote.navDate,time:date+' 14:20'};
+responses.pulse777777={...baseTick,pct:-1};
+const direct={...baseTick,pct:2,nav:latest*1.02};
+const closingDay='2026-12-23', prior='2026-12-22';
+const snapshots=phase===3?[{date:closingDay,q:{code:'777777',nav:1,navDate:prior},
+ direct:{code:'777777',time:closingDay+' 15:00',pct:19,nav:1.19,base:1,baseDate:prior}}]:[];
 const packet=k=>responses[k]?JSON.stringify({at:Date.now(),value:responses[k]}):null;
 window.Native={
+ getBook:c=>localStorage.getItem('book'+c)||'[]',
+ saveBook:(c,s)=>{localStorage.setItem('book'+c,s);return true;},
+ closings:c=>c==='777777'?JSON.stringify(snapshots):'[]',
  read:()=>localStorage.getItem('test')||JSON.stringify({rows:[old],private:false}),
  save:s=>{localStorage.setItem('test',s);return true;},
  cached:packet,
- request:(id,method,arg)=>setTimeout(()=>window.receive(id,packet(method==='search'?method:method+arg)),5)
+ request:(id,method,arg)=>setTimeout(()=>{
+   const batch=arg.split(',').includes('777777')?{'777777':direct}:{};
+   window.receive(id,method==='batch'?JSON.stringify({at:Date.now(),value:batch}):packet(method==='search'?method:method+arg));
+ },5)
 };
 window.onerror=e=>document.title='Error '+e;
 """

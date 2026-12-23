@@ -27,6 +27,14 @@
     check(!document.querySelector('.qch-pin'),'pending marker');
     click('back');check(document.querySelector('.pendingChip'),'missing pending chip');
   } else if(window.phase===2){
+    click('detail',document,'[data-code="777777"]');await pause();
+    check(valuation(detailRow()).choice.chosen.id===1,'default source');
+    click('switch');check(overlay.querySelectorAll('.pickSource').length===6,'all source options');
+    check(!/天天|新浪|腾讯/.test(document.body.innerText),'source names visible');
+    click('pickSource',overlay,'[data-id="4"]');
+    check(valuation(detailRow()).amount===297 && getRow('777777').sourceId===4,'manual source');
+    check(!row().sourceId,'preference leaked between funds');
+    click('back');
     check(row().shares===1000 && row().cost===1,'buy confirmed on next open');
     click('detail',document,'[data-code="015795"]');
     await pause();
@@ -40,6 +48,18 @@
     check(field('validation').textContent.includes('可卖份额不足'),'oversold');
     click('dismiss',overlay);
   } else {
+    const oldRow=getRow('777777');
+    check(oldRow.sourceId===4 && valuation(oldRow).choice.chosen.id===4,'preference restored');
+    check(Math.abs(valuation(oldRow).choice.stats[1].error-1)<.00001,'score from background');
+    const previous=data.pulse777777;
+    data.pulse777777=null;
+    check(valuation(oldRow).choice.fallback && valuation(oldRow).choice.chosen.id===1,'temporary switch');
+    data.pulse777777=previous;
+    check(valuation(oldRow).choice.chosen.id===4,'preferred source recovery');
+    click('detail',document,'[data-code="777777"]');click('switch');
+    click('pickSource',overlay,'[data-id="0"]');
+    check(valuation(detailRow()).choice.chosen.id===1 && getRow('777777').sourceId===0,'auto reset');
+    click('back');
     check(row().shares===800&&Math.abs(row().realized-39)<.001,'sale confirmation');
     click('detail',document,'[data-code="015795"]');await pause();
     click('chartTab',document,'[data-key="profit"]');
