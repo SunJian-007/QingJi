@@ -206,6 +206,7 @@ function fetchFund(row,detail=false,age=0,inBatch=false) {
 function detailRow() {return getRow(selected.code) || selected;}
 function refresh(manual=false) {
   if (refreshing) return;
+  cancelPull();
   refreshing=true;
   syncHomeRefresh();
   lastRefresh=Date.now();
@@ -236,9 +237,58 @@ function tick(force=false) {
   const age=Date.now()-lastRefresh;
   if (age>=(force?30000:trading?60000:600000)) refresh();
 }
-window.active=on=>{isActive=on;if(on) tick(true);};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden) tick(true);});
+window.active=on=>{isActive=on;if(on) tick(true);else cancelPull();};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) tick(true);else cancelPull();});
 setInterval(()=>tick(),5000);
+
+// Decide direction once per gesture. Only a pull that started at the very
+// top of the portfolio should take over scrolling from the WebView.
+const pullThreshold=88;
+let pull=null;
+function canPull() {
+  return locationName==='home'&&!modal&&!refreshing&&isActive&&!document.hidden&&window.scrollY<=0;
+}
+function cancelPull() {
+  if(!pull)return;
+  pull.feed.classList.remove('pulling','ready');
+  pull.feed.style.transform='';
+  pull=null;
+}
+screenEl.addEventListener('touchstart',e=>{
+  cancelPull();
+  if(!canPull()||e.touches.length!==1)return;
+  const t=e.touches[0];
+  pull={x:t.clientX,y:t.clientY,id:t.identifier,feed:screenEl.querySelector('.homeFeed'),dragging:false};
+},{passive:true});
+screenEl.addEventListener('touchmove',e=>{
+  if(!pull)return;
+  const t=e.touches[0];
+  if(!canPull()||!pull.feed.isConnected||e.touches.length!==1||t.identifier!==pull.id||!e.cancelable)return cancelPull();
+  const dy=t.clientY-pull.y, dx=Math.abs(t.clientX-pull.x);
+  if(!pull.dragging) {
+    if(Math.max(dx,Math.abs(dy))<6)return;
+    if(dy<=dx)return cancelPull();
+    pull.dragging=true;
+    pull.feed.classList.add('pulling');
+  }
+  e.preventDefault();
+  const distance=Math.max(0,dy);
+  const ready=distance>=pullThreshold;
+  const offset=ready?Math.min(74,pullThreshold/2+(distance-pullThreshold)*.18):distance/2;
+  pull.feed.style.transform=`translateY(${offset}px)`;
+  if(pull.ready!==ready) {
+    pull.feed.classList.toggle('ready',ready);
+    pull.feed.querySelector('.pullHint span').textContent=ready?'松开刷新':'下拉刷新';
+    pull.ready=ready;
+  }
+},{passive:false});
+screenEl.addEventListener('touchend',e=>{
+  const reload=pull&&pull.ready&&pull.feed.isConnected&&!e.touches.length&&canPull();
+  cancelPull();
+  if(reload)refresh(true);
+},{passive:true});
+screenEl.addEventListener('touchcancel',cancelPull);
+window.addEventListener('blur',cancelPull);
 
 function drawSoon() {
   if (redrawPending) return;
@@ -260,7 +310,10 @@ function draw() {
   if(!content) {
     screenEl.innerHTML=`<header class="appbar homeBar"><div class="brand">${logo}<h1>晴基</h1></div>
       ${progress()}<button class="primary small" data-act="add">${icon('add',19)}添加</button></header>
-      <div id="homeContent"></div>`;
+      <div class="homeFeed">
+        <div class="pullHint" aria-hidden="true">${icon('down',16)}<span>下拉刷新</span></div>
+        <div id="homeContent"></div>
+      </div>`;
     content=document.getElementById('homeContent');
     const control=screenEl.querySelector('.refresh');
     control.addEventListener('animationiteration',()=>{

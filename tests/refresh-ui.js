@@ -25,6 +25,23 @@
     pending.delete(kind);
   }
   const refreshButton=()=>find('.appbar .refresh');
+  function touch(type,dy=0,dx=0,count=1) {
+    const target=find('#screen');
+    const touches=Array.from({length:count},(_,i)=>new Touch({
+      identifier:i,target,clientX:120+dx+i*20,clientY:150+dy
+    }));
+    const end=type==='touchend'||type==='touchcancel';
+    const event=new TouchEvent(type,{bubbles:true,cancelable:true,
+      touches:end?[]:touches,changedTouches:touches});
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  function drag(dy,dx=0) {
+    touch('touchstart');
+    const claimed=touch('touchmove',dy,dx);
+    touch('touchend',dy,dx);
+    return claimed;
+  }
   async function cycle(source,price) {
     await wait();
     const svg=refreshButton().querySelector('svg');
@@ -51,6 +68,39 @@
     window.active(true);
     await cycle('automatic',1.3);
     check(requests===3,'wrong number of refreshes');
+    check(!drag(-60)&&!drag(90,180),'intercepted normal scroll or horizontal drag');
+    drag(25);
+    touch('touchstart');touch('touchmove',140);touch('touchcancel',140);
+    touch('touchstart');touch('touchmove',140);touch('touchmove',12);touch('touchend',12);
+    touch('touchstart');touch('touchmove',140,0,2);touch('touchend',140);
+    touch('touchstart');touch('touchmove',140);window.active(false);window.active(true);touch('touchend',140);
+    check(!find('.homeFeed.pulling'),'pull indicator stuck after resuming');
+    document.body.style.minHeight='200vh';
+    scrollTo(0,150);
+    check(scrollY>0&&!drag(140),'claimed gesture away from top');
+    scrollTo(0,0);
+    find('[data-act="info"]').click();
+    check(!drag(140),'claimed gesture inside modal');
+    window.goBack();
+    check(requests===3,'unintended refresh');
+    touch('touchstart');
+    check(touch('touchmove',40),'downward pull not claimed');
+    check(find('.pullHint').textContent.includes('下拉刷新'),'missing pull feedback');
+    touch('touchmove',140);
+    check(find('.pullHint').textContent.includes('松开刷新')&&requests===3,'release threshold');
+    touch('touchend',140);
+    check(requests===4,'release did not start refresh');
+    check(!drag(140),'claimed gesture while already refreshing');
+    refreshButton().click();
+    check(requests===4,'duplicate refresh');
+    await cycle('pull',1.4);
+    find('[data-act="profitCalendar"]').click();
+    check(!drag(140)&&requests===4,'pull should be limited to home');
+    window.goBack();
+    check(drag(140)&&requests===5,'pull after returning home');
+    respond('quote',null);respond('batch',null);respond('indices',null);
+    await wait();
+    check(!refreshButton().disabled&&find('#toast').textContent.includes('未更新'),'error recovery');
   }
   window.addEventListener('DOMContentLoaded',()=>{
     run().then(()=>{document.title='Passed';}).catch(err=>{document.title='Failed '+err.message;});

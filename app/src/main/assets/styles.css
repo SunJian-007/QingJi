@@ -8,7 +8,8 @@
 * {box-sizing:border-box}
 body,h1,h2,h3,p {margin:0}
 body {user-select:none; -webkit-user-select:none; overscroll-behavior-y:none}
-main {max-width:640px; margin:auto; padding:0 var(--side) 20px}
+html {overscroll-behavior-y:none}
+main {max-width:640px;min-height:100vh;margin:auto;padding:0 var(--side) 20px}
 button,input {font:inherit;color:inherit;border:0;background:none;padding:0;min-width:0;outline:none}
 button {cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 button:active {opacity:.68}
@@ -25,6 +26,15 @@ strong,b {font-weight:600}
 .line,.appbar,.brand,.foot,.subtitle,.notice,.sheetName,.reference,.previous,.match {display:flex;align-items:center}
 .line,.reference {justify-content:space-between}
 .appbar {height:68px;gap:5px}
+.homeBar {position:relative;z-index:1;background:var(--paper)}
+.homeFeed {position:relative;transition:transform .24s cubic-bezier(.2,.8,.3,1)}
+.homeFeed.pulling {transition:none}
+.pullHint {display:flex;align-items:center;justify-content:center;pointer-events:none;
+  position:absolute;bottom:100%;width:100%;height:44px;gap:6px;color:var(--muted);font-size:13px;opacity:0}
+.pulling .pullHint {opacity:1}
+.pullHint svg {transition:transform .16s ease}
+.ready .pullHint {color:var(--blue)}
+.ready .pullHint svg {transform:rotate(180deg)}
 .brand {gap:9px;flex:1}
 h1 {font-size:23px;letter-spacing:1px}
 .plain {width:42px;height:42px;flex-shrink:0;border-radius:50%}
@@ -183,4 +193,7 @@ h1 {font-size:23px;letter-spacing:1px}
   .delta {min-width:62px}
   .summary .line {font-size:12px}
 }
-@media(prefers-reduced-motion:reduce){.spinning svg {animation:none}}
+@media(prefers-reduced-motion:reduce){
+  .spinning svg {animation:none}
+  .homeFeed,.pullHint svg {transition:none}
+}
