@@ -299,7 +299,7 @@ function homeHTML() {
     ${marketHTML(markets)}
     <section class="box list">
       <div class="line tabs"><button class="${hold?'current':''}" data-act="held">持仓<small>${held.length}</small></button>
-        <button class="${!hold?'current':''}" data-act="watch">自选<small>${followed.length}</small></button>
+        <button class="${tab==='watch'?'current':''}" data-act="watch">自选<small>${followed.length}</small></button>
         <button class="${tab==='history'?'current':''}" data-act="history">记录<small>${logged.length}</small></button>
         ${button('add','search','搜索基金')}</div>
       ${tab==='history'?archiveHTML(list):list.length ? `<div class="columns listHead"><span>基金名称</span>
