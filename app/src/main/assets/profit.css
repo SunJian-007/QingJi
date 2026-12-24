@@ -1,0 +1,64 @@
+.pnl-balance {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:0 0 21px}
+.pnl-balance .balance {margin:0;overflow-wrap:anywhere}
+.pnl-balance button {min-height:34px;border:1px solid #ffffff4d;background:#ffffff24;border-radius:20px;padding:0 6px 0 10px;gap:4px;font-size:12px;font-weight:550;margin-left:auto}
+.pnl-page .detailBar {height:60px}
+.pnl-page .detailBar h1 {font-size:18px}
+.pnl-page .pnl-card {padding-bottom:9px;margin-bottom:14px}
+.pnl-card .balance {margin-bottom:3px;overflow-wrap:anywhere}
+.pnl-interval {color:#e7f2ff;font-size:12px;min-height:20px}
+.pnl-ranges {border-top:1px solid #ffffff36;margin:13px -6px 0;padding-top:8px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.pnl-ranges button {height:35px;font-size:14px;color:#edf4ff;border-radius:11px}
+.pnl-ranges [aria-pressed=true] {background:white;color:var(--blue);font-weight:600}
+.pnl-note {color:#697890;font-size:12px;margin:-3px 6px 10px}
+.pnl-page .pnl-calendar {padding:13px 13px 9px}
+.pnl-nav,.pnl-view {display:flex;align-items:center}
+.pnl-nav button {height:36px;width:29px;color:#435374}
+.pnl-nav button:disabled {color:#c3cee1}
+.pnl-nav h2 {font-size:16px;text-align:center;min-width:94px}
+.pnl-view {padding:3px;border-radius:11px;background:#f1f4fa}
+.pnl-view button {width:35px;border-radius:9px;height:28px;color:#65738e;font-size:13px}
+.pnl-view [aria-pressed=true] {background:white;color:var(--blue);font-weight:600;box-shadow:0 1px 5px #2544751c}
+.pnl-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0 3px}
+.pnl-grid small {text-align:center;line-height:28px}
+.pnl-grid.cols7 {grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.pnl-grid.pnl-periods {grid-template-columns:repeat(3,minmax(0,1fr));margin-top:13px;gap:6px}
+.pnl-cell {display:flex;flex-direction:column;gap:2px;min-height:55px;line-height:1.4;background:var(--tint);border-radius:9px;letter-spacing:-.2px}
+.pnl-cell span {font-size:12px;color:#465676;display:flex;align-items:center}
+.pnl-cell b {font-size:clamp(11px,3.3vw,15px);overflow-wrap:anywhere;max-width:100%}
+.pnl-cell.compact b {font-size:clamp(10px,2.86vw,14px)}
+.pnl-cell.tiny b,.cols7 .pnl-cell b {font-size:clamp(9px,2.36vw,13px);letter-spacing:-.45px}
+.pnl-cell:disabled {background:#fcfcfe}
+.pnl-cell:disabled span {color:#a9b4c6}
+.pnl-cell:disabled b {min-height:1.4em}
+.pnl-cell[aria-pressed=true] {background:var(--blue);color:white!important;box-shadow:0 3px 8px #22356115}
+.pnl-cell.rise[aria-pressed=true] {background:#e84054}
+.pnl-cell.fall[aria-pressed=true] {background:#04895f}
+.pnl-cell[aria-pressed=true] span {color:inherit}
+.pnl-est {display:inline-block;font-size:10px;font-weight:500;line-height:14px;margin:0 3px;padding:0 2px;border:1px solid;border-radius:4px;vertical-align:2px}
+.pnl-cell .pnl-est {margin:0 0 0 3px;line-height:13px;border:none;background:#ffffff85}
+.pnl-cell[aria-pressed=true] .pnl-est {background:#ffffff38}
+.pnl-periods .pnl-cell {gap:6px;min-height:70px}
+.pnl-periods .pnl-cell b {font-size:14px}
+.pnl-footer {font-size:12px;color:#697a96;min-height:38px;margin:3px 3px 0}
+.pnl-footer b {font-size:14px;margin-left:3px}
+.pnl-footer button {height:38px;color:var(--blue);font-weight:600}
+.pnl-page .pnl-breakdown {padding-bottom:5px}
+.pnl-breakdown h2 {font-size:16px}
+.pnl-breakdown>.line {margin-bottom:5px}
+.pnl-empty p {font-size:13px;margin-bottom:15px}
+.pnl-fund {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.pnl-fund:last-child {border:0}
+.pnl-fund strong,.pnl-fund small {display:block;font-weight:500}
+.pnl-fund small {margin-top:2px}
+.pnl-fund>div:last-child {font-size:16px;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.pnl-track {margin-top:6px;height:5px;border-radius:6px;background:#eff2f8}
+.pnl-track i {display:block;border-radius:inherit;height:100%;background:currentColor}
+@media(max-width:355px) {
+  .pnl-page .pnl-calendar {padding-inline:8px!important}
+  .pnl-nav h2 {font-size:14px;min-width:80px}
+  .pnl-view button {width:30px}
+  .pnl-grid {gap:3px}
+  .pnl-balance button {padding-inline:6px;gap:2px}
+  .pnl-balance .balance {font-size:clamp(25px,8.2vw,30px)}
+  .pnl-balance .balance.long {font-size:21px}
+}

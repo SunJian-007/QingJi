@@ -29,10 +29,13 @@ jobs:
 
       - name: Test valuation, calendar and ledger
         run: |
-          node --test tests/core.test.js tests/calendar.test.js tests/ledger.test.js tests/sources.test.js
+          node --test tests/core.test.js tests/calendar.test.js tests/ledger.test.js tests/sources.test.js tests/profit.test.js
 
       - name: Exercise the UI in headless Chrome
-        run: python tests/ui-smoke.py
+        run: |
+          python tests/ui-smoke.py
+          if ($LASTEXITCODE) { throw 'UI smoke test failed' }
+          python tests/profit-ui.py
 
       - name: Verify the test dependency and run offline market tests
         run: |

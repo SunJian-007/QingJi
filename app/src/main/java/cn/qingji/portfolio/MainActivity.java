@@ -75,7 +75,7 @@ public final class MainActivity extends Activity {
             Uri u = req.getUrl();
             String path = u.getPath();
             if ("https".equals(u.getScheme()) && HOST.equals(u.getHost()) && path != null
-                    && path.matches("/(index\\.html|(styles|charts|trades|sources)\\.css|(core|calendar|ledger|charts|trades|sources|app)\\.js)")) {
+                    && path.matches("/(index\\.html|(styles|charts|trades|sources|profit)\\.css|(core|calendar|ledger|charts|trades|sources|profit|profit-ui|app)\\.js)")) {
                 String mime = path.endsWith("js") ? "application/javascript" :
                         path.endsWith("css") ? "text/css" : "text/html";
                 try {

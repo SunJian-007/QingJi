@@ -1,6 +1,7 @@
 'use strict';
 const screenEl = document.getElementById('screen'), overlay = document.getElementById('overlay');
 const icons = {
+  calendar:'M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM7.5 3v4m9-4v4M3 10h18M7 14h1m3.5 0h1m3.5 0h1M7 17.5h1m3.5 0h1',
   add:'M12 5v14M5 12h14',
   back:'M14.5 5l-7 7 7 7',
   close:'M6 6l12 12M6 18L18 6',
@@ -248,7 +249,7 @@ function drawSoon() {
 }
 function draw() {
   if (locationName==='search') return;
-  screenEl.innerHTML=locationName==='home'?homeHTML():detailHTML();
+  screenEl.innerHTML=locationName==='home'?homeHTML():locationName==='pnl'?ProfitPage.html():detailHTML();
 }
 const button=(act,glyph,label,cls='plain')=>`<button class="${cls}" data-act="${act}" aria-label="${label}">${icon(glyph,22)}</button>`;
 function progress() {
@@ -263,7 +264,10 @@ function summary(t,stamp) {
   return `<section class="summary">${sky}
     <div class="line"><button class="balanceTitle" data-act="private">${est?'预估总资产':'持有总资产'}（元）${icon(state.private?'blind':'eye',18)}</button>
       <button data-act="info" class="stamp">${stamp}${icon('info',14)}</button></div>
-    <div class="balance ${!state.private && fmt(t.amount).length>=14?'long':''}">${money(t.amount)}</div>
+    <div class="pnl-balance">
+      <div class="balance ${!state.private && fmt(t.amount).length>=11?'long':''}">${money(t.amount)}</div>
+      <button data-act="profitCalendar">${icon('calendar',16)}盈亏日历${icon('right',13)}</button>
+    </div>
     <div class="three">
       <div>${est?'今日预估':'今日盈亏'}${partial?' *':''}<strong>${money(t.daily,true)}</strong></div>
       <div>持有盈亏<strong>${money(t.gain,true)}</strong></div>
@@ -596,7 +600,10 @@ document.addEventListener('click',e=>{
   const {act,code,word,key}=el.dataset;
   const found=searchResults.find(r=>r.code===code);
   switch(act) {
-    case 'refresh':refresh(true);break;
+    case 'refresh':refresh(true);if(locationName==='pnl')ProfitPage.load(true);break;
+    case 'profitCalendar':ProfitPage.open();break;
+    case 'pnlRange':case 'pnlDate':case 'pnlPrev':case 'pnlNext':case 'pnlToday':
+    case 'pnlInfo':case 'pnlView':case 'pnlPeriod':ProfitPage.act(act,el.dataset);break;
     case 'add':searchPage();break;
     case 'query':query(true);break;
     case 'quick':document.getElementById('search').value=word;query(true);break;
