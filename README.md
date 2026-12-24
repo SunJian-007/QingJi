@@ -20,6 +20,12 @@
 </p>
 <p align="center"><sub>持仓总览 · 业绩走势 · 盈亏日历　｜　截图使用虚构数据</sub></p>
 
+## [v1.4.0](https://github.com/SunJian-007/QingJi/releases/tag/v1.4.0) · 下拉刷新与卖出记账
+
+- **下拉刷新**　在首页顶部下拉，看到「松开刷新」后放手，想取消就往回推。手动或自动刷新时，右上角的图标会平稳转动。
+- **卖出手续费**　新记录默认选中 0%，也可选 0.5%、1.5% 或「按金额」。例如回单写着手续费 2.35 元，选「按金额」填入 2.35 即可。[查看卖出示例](docs/USAGE.md#卖出手续费示例)
+- **全部卖出**　输入框显示两位小数，记账时使用完整可卖份额，避免清仓后留下零头。
+
 ## 第一次使用
 
 适用于 **Android 8.0 及以上**，需要可用的 Android System WebView。在手机上下载并打开 [QingJi.apk](https://github.com/SunJian-007/QingJi/releases/latest/download/QingJi.apk)。升级时直接覆盖安装，**卸载或清除应用数据会丢失本机记录**。

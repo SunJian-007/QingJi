@@ -55,7 +55,7 @@ Get-FileHash -LiteralPath .\dist\QingJi.apk -Algorithm SHA256
 
 ## 测试
 
-以下测试使用本地数据。界面测试通过隔离的无头浏览器模拟连续三个交易日，不会操作真机。
+以下测试使用本地数据。界面测试在隔离的无头浏览器中模拟连续三个交易日，覆盖交易确认、盈亏日历、下拉刷新、全卖份额精度与手续费选择，不会操作真机。
 
 ```powershell
 node .\tests\core.test.js
