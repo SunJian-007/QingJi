@@ -58,16 +58,16 @@
 .sheet input[type=date] {font-size:14px}
 .sellFields {margin-top:13px;color:#50617c;font-size:13px}
 .sheet .sellFields label {margin:0}
-.sellQty,#otherRate {position:relative}
+.sellQty,#fixedFee {position:relative}
 .sellQty {margin:5px 0 13px}
 .sheet .sellQty input {height:46px;padding:7px 94px 7px 12px;margin:0;font-size:18px}
-.sellQty button,#otherRate span {position:absolute;top:0;bottom:0;right:0;padding:0 13px}
+.sellQty button,#fixedFee span {position:absolute;top:0;bottom:0;right:0;padding:0 13px}
 .sellRates {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
 .sellRates button {background:var(--paper);border:1px solid transparent;border-radius:11px;
   min-height:44px;font-size:15px;font-weight:550;color:var(--ink)}
 .sellRates [aria-pressed=true] {color:var(--blue);border-color:#6891ff;background:#eff5ff}
-#otherRate span {display:flex;align-items:center}
-#otherRate input {height:43px;font-size:15px}
+#fixedFee span {display:flex;align-items:center;pointer-events:none}
+#fixedFee input {height:43px;font-size:16px}
 .rateHint {font-size:11px;color:var(--muted);margin-top:6px}
 #salePreview:not([hidden]) {display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;
   margin-top:9px;padding:9px 11px;border-radius:10px;background:#eef8f5;font-size:12px;color:#33705f}

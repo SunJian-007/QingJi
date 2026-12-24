@@ -22,11 +22,11 @@ const Ledger = (() => {
       '请检查'+label+'，最多 '+digits+' 位小数');
     return n;
   };
-  // Rates are stored as percentage points. Keep the fee unresolved until
-  // the pricing day's NAV is known. Old records retain their fixed amount.
-  function redemption(shares,nav,rate) {
+  // Rates are percentage points. A fixed fee, in yuan, is independent of NAV.
+  function redemption(shares,nav,rate,fixedFee) {
     const gross=round(shares*nav);
-    const fee=round(gross*rate/100);
+    const fee=numeric(rate)?round(gross*rate/100):fixedFee;
+    valid(numeric(fee)&&fee>=0&&fee<=gross,'费用不能超过卖出金额');
     return {fee,amount:round(gross-fee)};
   }
   function execute(t,nav,actual) {
@@ -35,14 +35,10 @@ const Ledger = (() => {
     if(t.side==='buy') {
       result.shares=actual==null?round((t.amount-t.fee)/nav):actual;
       valid(result.shares>0,'扣费后买入份额须大于零');
-    } else if(numeric(t.feeRate)) {
-      const sale=redemption(t.shares,nav,t.feeRate);
+    } else {
+      const sale=redemption(t.shares,nav,t.feeRate,t.fee);
       result.fee=sale.fee;
       result.amount=actual==null?sale.amount:actual;
-    } else {
-      valid(t.fee<=round(t.shares*nav),'费用不能超过卖出金额');
-      result.amount=actual==null?round(round(t.shares*nav)-t.fee):actual;
-      valid(result.amount>=0,'费用不能超过卖出金额');
     }
     return result;
   }

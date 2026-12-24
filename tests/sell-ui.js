@@ -37,21 +37,31 @@
   };
   const revise=()=>{click('log');click('revise');};
   function run() {
-    click('detail');click('sell');click('sellAll');
-    check(find('#tradeQty').value==='100.13','sell-all precision');
+    click('detail');click('sell');
+    check(rate(0).getAttribute('aria-pressed')==='true','new sale should default to 0%');
     const choices=[...document.querySelectorAll('[data-act="sellRate"]')];
-    check(choices.map(el=>el.textContent.trim()).join('|')==='1.5%|0.5%|0%|自定义','rate options without holding periods');
+    check(choices.map(el=>el.textContent.trim()).join('|')==='1.5%|0.5%|0%|按金额','sale fee options');
     check(!find('.sellFields').textContent.includes('天'),'no assumed holding periods');
-    check(!document.querySelector('#tradeFee')&&find('#otherRate').hidden,'typed fee should be hidden');
-    click('saveTrade');
-    check(find('#validation').textContent.includes('费率')&&!sale(),'missing choice must be visible');
-    rate('other').click();
-    check(!find('#otherRate').hidden,'custom percentage not visible');
-    set('customRate','101');click('saveTrade');
-    check(find('#validation').textContent.includes('100%')&&!sale(),'invalid rate accepted');
-    set('customRate','0.25');
-    check(find('#salePreview').textContent.includes('0.50'),'custom percent preview');
-    rate(0).click();set('tradeQty','25.13');save();
+    check(!document.querySelector('#customRate')&&find('#fixedFee').hidden,'typed fee should be hidden');
+    click('sellAll');
+    check(find('#tradeQty').value==='100.13','sell-all precision');
+    check(find('#salePreview').textContent.includes('200.26'),'zero fee preview');
+    rate('fixed').click();
+    check(!find('#fixedFee').hidden,'exact fee input not visible');
+    for(const invalid of ['','-1','0.123']) {
+      set('tradeFee',invalid);click('saveTrade');
+      check(find('#validation').textContent&&!sale(),'invalid fee accepted '+invalid);
+    }
+    set('tradeFee','0.25');
+    check(find('#salePreview').textContent.includes('200.01'),'fee must be in yuan');
+    save();
+    check(!sale().done&&sale().fee===0.25&&!('feeRate' in sale()),'pending fee should be fixed');
+    revise();
+    check(rate('fixed').getAttribute('aria-pressed')==='true'&&Number(find('#tradeFee').value)===0.25,
+      'pending fixed fee not restored');
+    rate(0).click();
+    check(find('#fixedFee').hidden&&find('#salePreview').textContent.includes('200.26'),'stale fee preview');
+    set('tradeQty','25.13');save();
     check(!sale().done&&sale().feeRate===0&&sale().shares===25.13,'partial override');
     revise();click('sellAll');
     rate(0.5).click();rate(1.5).click();save();
@@ -75,20 +85,26 @@
     rate(0.5).click();save();
     check(sale().fee===1.25&&sale().amount===249.07&&stored.rows[0].shares===0,
       'correction must recompute net proceeds and keep full precision');
+    revise();rate('fixed').click();set('tradeFee','0.25');save();
+    check(sale().fee===0.25&&sale().amount===250.07&&!('feeRate' in sale()),'confirmed exact fee');
     // A pre-upgrade sale keeps the recorded amount until a rate is chosen.
     const legacy={...sale(),fee:3,amount:247.32};
     delete legacy.feeRate;
     state.rows[0]=Ledger.rebuild(state.rows[0],[legacy]);
     revise();
     check(document.querySelectorAll('[data-act="sellRate"]').length===4,'extra legacy fee option');
+    check(!find('#fixedFee').hidden&&Number(find('#tradeFee').value)===3,'legacy fee not restored');
     save();
     check(sale().fee===3&&sale().amount===247.32&&!('feeRate' in sale()),'legacy fee changed');
-    revise();rate('other').click();set('customRate','0.25');save();
-    check(sale().feeRate===0.25&&sale().fee===0.63&&sale().amount===249.69,'custom sale');
+    // Do not reinterpret a previous custom percentage as a fee in yuan.
+    const percentage={...sale(),feeRate:0.25,fee:0.63,amount:249.69};
+    state.rows[0]=Ledger.rebuild(state.rows[0],[percentage]);
     revise();
-    check(!find('#otherRate').hidden&&find('#customRate').value==='0.25','custom rate not restored');
-    rate(0).click();
-    check(find('#otherRate').hidden&&find('#salePreview').textContent.includes('250.32'),'custom to free');
+    check(!document.querySelector('#customRate'),'legacy percentage input should be removed');
+    save();
+    check(sale().feeRate===0.25&&sale().fee===0.63&&sale().amount===249.69,'legacy percentage changed');
+    revise();rate(0).click();save();
+    check(sale().feeRate===0&&sale().amount===250.32,'percentage to free');
   }
   window.addEventListener('DOMContentLoaded',()=>{
     try {run();document.title='Passed';} catch(err) {document.title='Failed '+err.message;}

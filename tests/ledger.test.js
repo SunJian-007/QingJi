@@ -171,6 +171,19 @@ const noFee=put(held,order('free',mon,'sell',800,{feeRate:0}));
 assert.equal(noFee.trades[1].fee,0);
 near(noFee.realized,120);
 
+// A fee entered in yuan stays fixed when a different NAV is published.
+assert.deepEqual(L.redemption(200,1.2,null,2.35),{fee:2.35,amount:237.65});
+assert.deepEqual(L.redemption(200,1.2,0),{fee:0,amount:240});
+assert.throws(()=>L.redemption(1,1.2,null,2.35));
+const fixedPending=put(held,order('fixed',mon,'sell',200,{fee:'2.35'}),mon);
+const fixedDone=L.settle(JSON.parse(JSON.stringify(fixedPending)),prices,tue);
+assert.equal(fixedDone.trades[1].fee,2.35);
+assert.equal(fixedDone.trades[1].amount,277.65);
+near(fixedDone.realized,27.65);
+assert.deepEqual(L.rebuild(fixedDone),fixedDone);
+assert.strictEqual(L.settle(fixedDone,prices,now),fixedDone);
+for(const fee of ['-1','0.333','1%'])assert.throws(()=>order('invalid',mon,'sell',200,{fee}));
+
 // Round the gross and the fee to cents. An explicit receipt is already net.
 const receipt={mode:'actual',tradeDate:mon,confirmDate:tue,nav:'1.01',feeRate:0.5};
 const rounded=order('round',mon,'sell',100,receipt);
