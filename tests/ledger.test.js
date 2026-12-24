@@ -145,4 +145,50 @@ const all = L.available(byAmount);
 const closed = put(byAmount,order('clear',mon,'sell',all));
 assert.equal(closed.shares,0);
 near(L.cumulative(closed,null),1431.64-960);
+
+// A pending rate must survive a restart without locking in a stale NAV.
+const rated=order('rate',mon,'sell',300,{feeRate:'1.5'});
+assert.equal(rated.feeRate,1.5);
+assert.equal(rated.fee,null);
+const parked=JSON.parse(JSON.stringify(put(held,rated,mon)));
+assert.equal(L.available(parked),500);
+assert.equal(L.available(parked,'rate'),800);
+assert.strictEqual(L.settle(parked,prices.slice(3),tue),parked);
+const charged=L.settle(parked,prices,tue);
+assert.equal(charged.trades[1].fee,6.30);
+assert.equal(charged.trades[1].amount,413.70);
+near(charged.realized,38.70);
+assert.strictEqual(L.settle(charged,[{date:mon,nav:2}],now),charged);
+assert.deepEqual(L.rebuild(JSON.parse(JSON.stringify(charged))),charged);
+assert.equal(L.available(charged,'rate'),800);
+const corrected=put(charged,order('rate',mon,'sell',800,{feeRate:'0.5'}));
+assert.equal(corrected.trades[1].fee,5.60);
+assert.equal(corrected.shares,0);
+assert.equal(L.available(corrected,'rate'),800);
+near(corrected.realized,114.40);
+assert.deepEqual(L.remove(corrected,'rate'),held);
+const noFee=put(held,order('free',mon,'sell',800,{feeRate:0}));
+assert.equal(noFee.trades[1].fee,0);
+near(noFee.realized,120);
+
+// Round the gross and the fee to cents. An explicit receipt is already net.
+const receipt={mode:'actual',tradeDate:mon,confirmDate:tue,nav:'1.01',feeRate:0.5};
+const rounded=order('round',mon,'sell',100,receipt);
+assert.equal(rounded.fee,.51);
+assert.equal(rounded.amount,100.49);
+const manualNet=order('exact',mon,'sell',100,{...receipt,actual:'100.48'});
+assert.equal(manualNet.amount,100.48);
+near(put(held,manualNet).realized,-24.52);
+assert.equal(order('custom',mon,'sell',100,{...receipt,feeRate:'0.125'}).fee,.13);
+for(const feeRate of ['','1.5%',-1,101,.12345,NaN]) {
+  assert.throws(()=>order('invalid',mon,'sell',100,{feeRate}));
+}
+// The last few decimals must not create a residual after redeeming the balance.
+const exactShares=L.rebuild({...start,shares:100.12789,cost:1});
+const aPart=put(exactShares,order('part',mon,'sell',5,{feeRate:0}),mon);
+const full=order('rest',mon,'sell',L.available(aPart),{feeRate:'1.5'});
+const allReserved=put(aPart,full,mon);
+assert.equal(L.available(allReserved),0);
+assert.equal(L.available(allReserved,'rest'),95.12789);
+assert.equal(L.settle(allReserved,prices,tue).shares,0);
 console.log('Ledger tests passed');

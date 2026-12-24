@@ -22,12 +22,23 @@ const Ledger = (() => {
       '请检查'+label+'，最多 '+digits+' 位小数');
     return n;
   };
+  // Rates are stored as percentage points. Keep the fee unresolved until
+  // the pricing day's NAV is known. Old records retain their fixed amount.
+  function redemption(shares,nav,rate) {
+    const gross=round(shares*nav);
+    const fee=round(gross*rate/100);
+    return {fee,amount:round(gross-fee)};
+  }
   function execute(t,nav,actual) {
     valid(numeric(nav)&&nav>0,'请填写成交净值');
     const result={...t,nav,done:true};
     if(t.side==='buy') {
       result.shares=actual==null?round((t.amount-t.fee)/nav):actual;
       valid(result.shares>0,'扣费后买入份额须大于零');
+    } else if(numeric(t.feeRate)) {
+      const sale=redemption(t.shares,nav,t.feeRate);
+      result.fee=sale.fee;
+      result.amount=actual==null?sale.amount:actual;
     } else {
       valid(t.fee<=round(t.shares*nav),'费用不能超过卖出金额');
       result.amount=actual==null?round(round(t.shares*nav)-t.fee):actual;
@@ -42,11 +53,16 @@ const Ledger = (() => {
     const plan=days.plan(form.date,!!form.late);
     const buy=form.side==='buy';
     const qty=number(form.quantity,buy?'买入金额':'卖出份额',buy?2:8);
-    const fee=number(form.fee||'0','手续费');
+    const rated=!buy&&form.feeRate!==undefined;
+    const fee=rated?null:number(form.fee||'0','手续费');
     valid(qty>0,buy?'买入金额须大于零':'卖出份额须大于零');
     valid(!buy||fee<qty,'买入手续费须小于金额');
     const t={...plan,id:form.id,date:form.date,late:!!form.late,side:form.side,fee,
       [buy?'amount':'shares']:qty,done:false,manual:form.mode!=='auto'};
+    if(rated) {
+      t.feeRate=number(form.feeRate,'卖出费率',4);
+      valid(t.feeRate<=100,'卖出费率不能超过 100%');
+    }
     if(form.mode!=='actual')return t;
     valid(days.valid(form.tradeDate)&&form.tradeDate>=form.date&&form.tradeDate<=today,
       '成交日应在申请日至今天之间');
@@ -93,7 +109,10 @@ const Ledger = (() => {
       cost:a.shares&&numeric(a.book)?a.book/a.shares:null,realized:a.realized};
   }
   function available(row,skipId) {
-    return units((row.shares||0)-pending(row).reduce((n,t)=>n+(t.side==='sell'&&t.id!==skipId?t.shares:0),0));
+    // Editing a sale releases its reservation or restores its redeemed shares.
+    const prior=skipId&&records(row).find(t=>t.id===skipId&&t.done&&t.side==='sell');
+    const reserved=pending(row).reduce((n,t)=>n+(t.side==='sell'&&t.id!==skipId?t.shares:0),0);
+    return units((row.shares||0)+(prior?prior.shares:0)-reserved);
   }
   function settle(row,history,today) {
     const prices=new Map(history.map(h=>[h.date,h.nav]));
@@ -141,6 +160,6 @@ const Ledger = (() => {
     }
     return out;
   }
-  return {number,order,special,records,pending,opening,available,settle,put,remove,rebuild,cumulative,series};
+  return {number,order,redemption,special,records,pending,opening,available,settle,put,remove,rebuild,cumulative,series};
 })();
 if(typeof module!=='undefined')module.exports=Ledger;

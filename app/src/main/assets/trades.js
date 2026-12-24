@@ -102,7 +102,9 @@ function logLine(t,expanded=false) {
         <small>${t.done?opposite:'暂不计入持仓'}</small></div></div>
     ${expanded?`<div class="receipt">
       <div>净值日 <b>${t.tradeDate}</b></div><div>${t.done?'确认日':'预计确认'} <b>${t.manual&&!t.done?'以回单为准':t.confirmDate}</b></div>
-      <div>成交净值 <b>${t.done?fmt(t.nav,4):'—'}</b></div><div>手续费 <b>${money(t.fee)} 元</b></div>
+      <div>成交净值 <b>${t.done?fmt(t.nav,4):'—'}</b></div>
+      ${num(t.feeRate)&&!t.done?`<div>卖出费率 <b>${t.feeRate}%</b></div>`:
+        `<div>手续费${num(t.feeRate)?' · '+t.feeRate+'%':''} <b>${money(t.fee)} 元</b></div>`}
       </div>
       <div class="recordEdit"><span>${t.manual?'按平台回单':'按 T+1 记账'}</span>
       <button class="link" data-act="revise" data-id="${t.id}">${t.done?'更正':'核对 / 修改'}</button>
@@ -132,6 +134,60 @@ function chooseEntry() {
 
 let draft=null;
 const field=id=>document.getElementById(id);
+const sellRates=[['1.5','不足 7 天'],['0.5','7 至 29 天'],['0','满 30 天']];
+function sellFields(free,trade) {
+  const legacy=trade&&!num(trade.feeRate);
+  const rate=trade?String(trade.feeRate):'';
+  draft.rateKey=legacy?'fixed':trade&&!sellRates.some(([key])=>key===rate)?'other':rate;
+  draft.exactShares=trade?trade.shares:null;
+  return `<div class="sellFields">
+    <div class="line"><label for="tradeQty">卖出份额（份）</label><small>可卖 ${state.private?'••••':fmt(free)} 份</small></div>
+    <div class="sellQty">
+      <input id="tradeQty" inputmode="decimal" value="${trade?trade.shares.toFixed(2):''}" placeholder="填写卖出份额" maxlength="20">
+      <button class="link" data-act="sellAll">全部卖出</button>
+    </div>
+    <div id="rateTitle">卖出费率</div>
+    <div class="sellRates" role="group" aria-labelledby="rateTitle">
+      ${sellRates.map(([rate,days])=>`<button data-act="sellRate" data-rate="${rate}"><b>${rate}%</b><small>${days}</small></button>`).join('')}
+      <button data-act="sellRate" data-rate="other" aria-controls="otherRate"><b>自定义</b><small>输入 %</small></button>
+    </div>
+    <div id="otherRate" hidden><input aria-label="自定义卖出费率（%）" inputmode="decimal" id="customRate"
+      placeholder="例如 0.25 表示 0.25%" maxlength="8" value="${draft.rateKey==='other'?rate:''}"><span>%</span></div>
+    ${legacy?`<div class="rateHint" id="originalFee">未改选费率，保留原手续费 ${money(trade.fee)} 元。</div>`:''}
+    <div class="rateHint">天数仅作示例，请按原平台显示的费率选择。</div>
+    <div id="salePreview" hidden></div>
+  </div>`;
+}
+// Formatting must never change the actual reservation. A manual edit cancels
+// the exact quantity associated with "sell all" or the original receipt.
+function saleQuantity() {
+  return num(draft.exactShares)?draft.exactShares.toFixed(8):field('tradeQty').value;
+}
+function saleRate() {
+  return draft.rateKey==='other'?field('customRate').value:draft.rateKey;
+}
+function updateSale(nav,estimated) {
+  for(const button of overlay.querySelectorAll('[data-act="sellRate"]')) {
+    button.setAttribute('aria-pressed',String(draft.rateKey===button.dataset.rate));
+  }
+  field('otherRate').hidden=draft.rateKey!=='other';
+  if(field('originalFee'))field('originalFee').hidden=draft.rateKey!=='fixed';
+  const preview=field('salePreview');
+  preview.hidden=true;
+  preview.textContent='';
+  if(!draft.rateKey||draft.rateKey==='fixed'||!(nav>0))return;
+  let shares,rate,actual;
+  try {
+    shares=Ledger.number(saleQuantity(),'卖出份额',8);
+    rate=Ledger.number(saleRate(),'卖出费率',4);
+    if(draft.mode==='actual'&&field('actual').value)actual=Ledger.number(field('actual').value,'实收金额');
+  } catch(e) {return;}
+  if(!(shares>0&&shares<=draft.free&&rate<=100))return;
+  const sale=Ledger.redemption(shares,nav,rate);
+  preview.innerHTML=`<span>${estimated?'预估手续费':'手续费'} <b>${money(sale.fee)}</b></span>
+    <span>${num(actual)?'回单实收':estimated?'预计实收':'实收'} <b>${money(num(actual)?actual:sale.amount)}</b> 元</span>`;
+  preview.hidden=false;
+}
 function tradeForm(side,trade) {
   const r=detailRow(), buy=side==='buy', now=Fund.day(Date.now());
   const special=Ledger.special(r)||Ledger.special(current('quote'+r.code)||{});
@@ -144,17 +200,15 @@ function tradeForm(side,trade) {
     trade, previousDate:''
   };
   const today=now.slice(0,10);
-  const qty=trade?(buy?trade.amount:trade.shares):'';
   const receipt=trade&&trade.done;
   sheet((trade?'修改':'记录')+(buy?'买入':'卖出'),`
     <div class="sheetName">${esc(r.name)}<small>${r.code}</small></div>
     <div class="localNote">${icon('shield',15)}仅记录已在原平台提交的操作，不会下单</div>
-    <div class="tradeFields">
-      <label>${buy?'买入总金额（元）':'卖出份额（份）'}
-        <input id="tradeQty" inputmode="decimal" value="${qty}" placeholder="${buy?'例如 1000，含手续费':'填写卖出份额'}" maxlength="20"></label>
+    ${buy?`<div class="tradeFields">
+      <label>买入总金额（元）
+        <input id="tradeQty" inputmode="decimal" value="${trade?trade.amount:''}" placeholder="例如 1000，含手续费" maxlength="20"></label>
       <label>手续费（元）<input id="tradeFee" inputmode="decimal" placeholder="默认 0" value="${trade?trade.fee:''}" maxlength="15"></label>
-    </div>
-    ${buy?'':`<div class="freeShares"><span>可卖 ${state.private?'••••':fmt(free)} 份</span><button class="link" data-act="sellAll">全部卖出</button></div>`}
+    </div>`:sellFields(free,trade)}
     <div class="tradeDate"><label>申请日期<input type="date" id="orderDate" max="${today}" value="${trade?trade.date:today}"></label>
       <div><span>提交时间（北京时间）</span>
         <div class="mode"><button data-act="early">15 点前</button><button data-act="late">15 点起</button></div></div></div>
@@ -173,11 +227,12 @@ function tradeForm(side,trade) {
       </div></div>
     <div class="error" id="validation" role="alert"></div>
     <button class="primary wide" data-act="saveTrade"></button>`,'trade');
-  for(const id of ['orderDate','tradeDate','confirmDate','tradeQty','tradeFee','actualNav']) {
+  for(const id of ['orderDate','tradeDate','confirmDate','tradeQty',buy?'tradeFee':'customRate','actualNav','actual']) {
     field(id).addEventListener('input',()=>{
       if(id==='orderDate')draft.resetDates=true;
       if(id==='tradeDate')field('actualNav').value='';
-      if(id==='tradeQty'||id==='tradeFee'||id==='actualNav')field('actual').value='';
+      if(id==='tradeQty')draft.exactShares=null;
+      if(['tradeQty','tradeFee','customRate','actualNav','tradeDate'].includes(id))field('actual').value='';
       updateSchedule();
     });
   }
@@ -204,6 +259,10 @@ function updateSchedule() {
   const confirmDate=actual?field('confirmDate').value:plan.confirmDate;
   const nav=navHistory(r.code).find(x=>x.date===tradeDate);
   if(nav&&actual&&!field('actualNav').value&&document.activeElement!==field('actualNav'))field('actualNav').value=nav.nav;
+  if(draft.side==='sell') {
+    const price=actual?Number(field('actualNav').value):nav?nav.nav:(current('quote'+r.code)||{}).nav;
+    updateSale(price,!actual&&!nav);
+  }
   const base=Ledger.opening(r);
   const early=base.shares&&base.date&&tradeDate<base.date;
   const visible=plan.certain&&!draft.special;
@@ -222,9 +281,15 @@ function updateSchedule() {
 function saveTrade() {
   try {
     const r=detailRow(), q=current('quote'+r.code)||{};
-    const form={...draft,date:field('orderDate').value,quantity:field('tradeQty').value,
-      fee:field('tradeFee').value,tradeDate:field('tradeDate').value,confirmDate:field('confirmDate').value,
+    const form={...draft,date:field('orderDate').value,quantity:draft.side==='sell'?saleQuantity():field('tradeQty').value,
+      tradeDate:field('tradeDate').value,confirmDate:field('confirmDate').value,
       nav:field('actualNav').value,actual:field('actual').value};
+    if(draft.side==='buy')form.fee=field('tradeFee').value;
+    else if(draft.rateKey==='fixed')form.fee=draft.trade.fee;
+    else {
+      form.feeRate=saleRate();
+      if(!form.feeRate)throw Error(draft.rateKey==='other'?'请输入自定义卖出费率':'请选择卖出费率，免手续费请选择 0%');
+    }
     if(form.mode==='auto'&&Ledger.special(q))form.mode='manual';
     const t=Ledger.order(form,Fund.today());
     const base={...Ledger.opening(r)};
@@ -260,7 +325,18 @@ function tradeAction(act,el) {
     case 'log':showDayTrades();break;
     case 'buy':case 'sell':tradeForm(act);break;
     case 'revise':if(trade)tradeForm(trade.side,trade);break;
-    case 'sellAll':field('tradeQty').value=draft.free;field('actual').value='';break;
+    case 'sellAll':
+      draft.exactShares=draft.free;
+      field('tradeQty').value=draft.free.toFixed(2);
+      field('actual').value='';
+      updateSchedule();break;
+    case 'sellRate':
+      if(draft.rateKey!==el.dataset.rate)field('actual').value='';
+      draft.rateKey=el.dataset.rate;
+      field('validation').textContent='';
+      updateSchedule();
+      if(draft.rateKey==='other')field('customRate').focus();
+      break;
     case 'early':case 'late':
       draft.late=act==='late';
       draft.resetDates=true;
