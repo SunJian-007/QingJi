@@ -40,7 +40,8 @@
     click('detail');click('sell');click('sellAll');
     check(find('#tradeQty').value==='100.13','sell-all precision');
     const choices=[...document.querySelectorAll('[data-act="sellRate"]')];
-    check(choices.length===4&&choices[3].textContent.includes('自定义'),'three presets and custom');
+    check(choices.map(el=>el.textContent.trim()).join('|')==='1.5%|0.5%|0%|自定义','rate options without holding periods');
+    check(!find('.sellFields').textContent.includes('天'),'no assumed holding periods');
     check(!document.querySelector('#tradeFee')&&find('#otherRate').hidden,'typed fee should be hidden');
     click('saveTrade');
     check(find('#validation').textContent.includes('费率')&&!sale(),'missing choice must be visible');

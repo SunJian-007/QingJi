@@ -134,11 +134,11 @@ function chooseEntry() {
 
 let draft=null;
 const field=id=>document.getElementById(id);
-const sellRates=[['1.5','不足 7 天'],['0.5','7 至 29 天'],['0','满 30 天']];
+const sellRates=['1.5','0.5','0'];
 function sellFields(free,trade) {
   const legacy=trade&&!num(trade.feeRate);
   const rate=trade?String(trade.feeRate):'';
-  draft.rateKey=legacy?'fixed':trade&&!sellRates.some(([key])=>key===rate)?'other':rate;
+  draft.rateKey=legacy?'fixed':trade&&!sellRates.includes(rate)?'other':rate;
   draft.exactShares=trade?trade.shares:null;
   return `<div class="sellFields">
     <div class="line"><label for="tradeQty">卖出份额（份）</label><small>可卖 ${state.private?'••••':fmt(free)} 份</small></div>
@@ -148,13 +148,12 @@ function sellFields(free,trade) {
     </div>
     <div id="rateTitle">卖出费率</div>
     <div class="sellRates" role="group" aria-labelledby="rateTitle">
-      ${sellRates.map(([rate,days])=>`<button data-act="sellRate" data-rate="${rate}"><b>${rate}%</b><small>${days}</small></button>`).join('')}
-      <button data-act="sellRate" data-rate="other" aria-controls="otherRate"><b>自定义</b><small>输入 %</small></button>
+      ${sellRates.map(rate=>`<button data-act="sellRate" data-rate="${rate}">${rate}%</button>`).join('')}
+      <button data-act="sellRate" data-rate="other" aria-controls="otherRate">自定义</button>
     </div>
     <div id="otherRate" hidden><input aria-label="自定义卖出费率（%）" inputmode="decimal" id="customRate"
       placeholder="例如 0.25 表示 0.25%" maxlength="8" value="${draft.rateKey==='other'?rate:''}"><span>%</span></div>
     ${legacy?`<div class="rateHint" id="originalFee">未改选费率，保留原手续费 ${money(trade.fee)} 元。</div>`:''}
-    <div class="rateHint">天数仅作示例，请按原平台显示的费率选择。</div>
     <div id="salePreview" hidden></div>
   </div>`;
 }

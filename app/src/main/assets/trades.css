@@ -64,12 +64,8 @@
 .sellQty button,#otherRate span {position:absolute;top:0;bottom:0;right:0;padding:0 13px}
 .sellRates {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
 .sellRates button {background:var(--paper);border:1px solid transparent;border-radius:11px;
-  flex-direction:column;padding:7px 0;gap:1px}
-.sellRates b {font-size:16px;color:var(--ink)}
-.sellRates button:last-child b {font-size:14px;line-height:24px}
-.sellRates small {font-size:11px}
+  min-height:44px;font-size:15px;font-weight:550;color:var(--ink)}
 .sellRates [aria-pressed=true] {color:var(--blue);border-color:#6891ff;background:#eff5ff}
-.sellRates [aria-pressed=true]>* {color:inherit}
 #otherRate span {display:flex;align-items:center}
 #otherRate input {height:43px;font-size:15px}
 .rateHint {font-size:11px;color:var(--muted);margin-top:6px}
