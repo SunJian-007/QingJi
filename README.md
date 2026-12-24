@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/icon.svg" height="74" width="74" alt="晴基图标"></p>
 <h1 align="center">晴基 · QingJi</h1>
-<p align="center">在 Android 上看基金估值、记买卖、查累计收益。无广告，无需登录。</p>
+<p align="center">在 Android 上看基金估值、记买卖、用日历查盈亏。无广告，无需登录。</p>
 <p align="center">
   <a href="https://github.com/SunJian-007/QingJi/actions/workflows/ci.yml"><img src="https://github.com/SunJian-007/QingJi/actions/workflows/ci.yml/badge.svg?branch=main" alt="测试与构建状态"></a>
   <a href="https://github.com/SunJian-007/QingJi/releases/latest"><img src="https://img.shields.io/github/v/release/SunJian-007/QingJi?color=265AED&amp;label=APK" alt="最新版本"></a>
@@ -16,9 +16,9 @@
 <p align="center">
   <img src="docs/screenshots/home.png" width="32%" alt="首页，持仓金额、估值和今日盈亏">
   <img src="docs/screenshots/detail.png" width="32%" alt="基金详情，业绩曲线和买卖标记">
-  <img src="docs/screenshots/sources.png" width="32%" alt="按历史误差自动选择或手动设置估值数据源">
+  <img src="docs/screenshots/profit.png" width="32%" alt="盈亏日历和本月各只基金的盈亏明细">
 </p>
-<p align="center"><sub>持仓总览 · 业绩走势 · 估值数据源　｜　截图使用虚构数据</sub></p>
+<p align="center"><sub>持仓总览 · 业绩走势 · 盈亏日历　｜　截图使用虚构数据</sub></p>
 
 ## 第一次使用
 
@@ -27,6 +27,9 @@
 1. **添加基金**　点首页右上角「添加」，按名称或六位代码搜索，核对 A、C 等份额类别。只想关注走势时，点星标加入自选。
 2. **记录持仓**　已有持仓可以填份额和单位成本，也可以填持有金额和持有收益。新买入可以直接从第一笔交易开始记。已包含在期初余额里的交易无需重复录入。
 3. **核对买卖**　在基金详情按金额记买入、按份额记卖出。点「交易记录」查看确认状态，按实际回单更正。晴基只在本机记账，无法向交易平台下单或撤单。
+4. **查盈亏**　点首页总资产旁的「盈亏日历」，切换当日、本周、本月、今年和累计。点日期查看各只基金的盈亏，也可以从年份逐级查看月份和日期。
+
+日历按期初持仓和已确认的买卖记录计算，剔除本金进出。「估」表示包含今日估算，累计按公布净值计算，包含已清仓基金。历史记录不完整时只能统计有依据的部分。[了解计算方法](docs/USAGE.md#盈亏日历)
 
 ## 选择估值数据源
 

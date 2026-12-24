@@ -62,7 +62,9 @@ node .\tests\core.test.js
 node .\tests\calendar.test.js
 node .\tests\ledger.test.js
 node .\tests\sources.test.js
+node .\tests\profit.test.js
 python .\tests\ui-smoke.py
+python .\tests\profit-ui.py
 ```
 
 应用使用 Android 内置的 `org.json`。桌面 JVM 测试需要单独提供此库，已验证的 Maven 坐标为 `org.json:json:20201115`。可从 [Maven Central 对应目录](https://repo.maven.apache.org/maven2/org/json/json/20201115/) 获取 `json-20201115.jar` 并存放在仓库外。脚本不会自动下载该文件。
