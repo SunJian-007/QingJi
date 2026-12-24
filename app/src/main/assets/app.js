@@ -207,6 +207,7 @@ function detailRow() {return getRow(selected.code) || selected;}
 function refresh(manual=false) {
   if (refreshing) return;
   refreshing=true;
+  syncHomeRefresh();
   lastRefresh=Date.now();
   state.rows.forEach(r=>reconcile(r.code));
   const focus=locationName==='detail' ? detailRow() : null;
@@ -222,6 +223,7 @@ function refresh(manual=false) {
   drawSoon();
   Promise.all(work).finally(()=>{
     refreshing=false;
+    syncHomeRefresh();
     drawSoon();
     if (manual) toast(list.some(r=>errors.has('quote'+r.code)) || errors.has('indices') ? '部分行情未更新，请检查网络' : '已刷新行情');
   });
@@ -249,7 +251,33 @@ function drawSoon() {
 }
 function draw() {
   if (locationName==='search') return;
-  screenEl.innerHTML=locationName==='home'?homeHTML():locationName==='pnl'?ProfitPage.html():detailHTML();
+  if (locationName!=='home') {
+    screenEl.innerHTML=locationName==='pnl'?ProfitPage.html():detailHTML();
+    return;
+  }
+  // Keep the toolbar mounted while individual quote responses redraw the list.
+  let content=document.getElementById('homeContent');
+  if(!content) {
+    screenEl.innerHTML=`<header class="appbar homeBar"><div class="brand">${logo}<h1>晴基</h1></div>
+      ${progress()}<button class="primary small" data-act="add">${icon('add',19)}添加</button></header>
+      <div id="homeContent"></div>`;
+    content=document.getElementById('homeContent');
+    const control=screenEl.querySelector('.refresh');
+    control.addEventListener('animationiteration',()=>{
+      if(!refreshing)control.classList.remove('spinning');
+    });
+    syncHomeRefresh();
+  }
+  content.innerHTML=homeHTML();
+}
+function syncHomeRefresh() {
+  const control=screenEl.querySelector('.homeBar .refresh');
+  if(!control)return;
+  control.disabled=refreshing;
+  control.setAttribute('aria-busy',String(refreshing));
+  // Stop at the iteration boundary unless animations are disabled.
+  if(refreshing)control.classList.add('spinning');
+  else if(matchMedia('(prefers-reduced-motion: reduce)').matches)control.classList.remove('spinning');
 }
 const button=(act,glyph,label,cls='plain')=>`<button class="${cls}" data-act="${act}" aria-label="${label}">${icon(glyph,22)}</button>`;
 function progress() {
@@ -294,11 +322,9 @@ function homeHTML() {
   let note='';
   if(t.priced<t.n) note='部分净值暂缺，暂不合计总资产';
   else if(t.dailyCount<t.n && t.dailyCount) note=`* 今日盈亏仅含已更新的 ${t.dailyCount} / ${t.n} 只基金`;
-  else if(t.n && !t.dailyCount && !refreshing) note='今日暂无可用估值，显示最近公布的净值';
+  else if(t.n && !t.dailyCount) note='今日暂无可用估值，显示最近公布的净值';
   else if(t.priced>t.known) note='补全各基金成本后可查看合计持有盈亏';
-  return `<header class="appbar"><div class="brand">${logo}<h1>晴基</h1></div>
-    ${progress()}<button class="primary small" data-act="add">${icon('add',19)}添加</button></header>
-    ${summary(t,indicator)}
+  return `${summary(t,indicator)}
     ${note || cached ? `<button class="notice" data-act="${cached?'refresh':'info'}">${icon('info',15)}${cached?'行情获取不完整，点此重试':note}</button>`:''}
     ${marketHTML(markets)}
     <section class="box list">

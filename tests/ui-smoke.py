@@ -1,4 +1,4 @@
-"""Use a new, local headless Chrome profile for each three-session scenario."""
+"""Run the three-session ledger test and refresh checks in a local Chrome profile."""
 import re
 import shutil
 import subprocess
@@ -50,7 +50,11 @@ with tempfile.TemporaryDirectory(dir=ROOT/'build') as tmp:
         '</head>','<script defer src="flow.js"></script></head>'),encoding='utf-8')
     (app/'mock.js').write_text(FIXTURE,encoding='utf-8')
     shutil.copy(ROOT/'tests/trades-ui.js',app/'flow.js')
-    for phase in (1,2,3):
+    shutil.copy(ROOT/'tests/refresh-ui.js',app)
+    for phase in (1,2,3,'refresh'):
+        if phase=='refresh':
+            page.write_text(original.replace('<title>', '<script src="refresh-ui.js"></script><title>'),
+                            encoding='utf-8')
         proc=subprocess.run([CHROME,'--headless','--no-first-run','--disable-background-networking',
             '--disable-gpu','--disable-extensions','--user-data-dir='+str(folder/'profile'),
             '--virtual-time-budget=3600','--dump-dom',page.as_uri()+'?'+str(phase)],
